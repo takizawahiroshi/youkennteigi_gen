@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.anthropic.com; img-src 'self' data:;">
+  <title>AI要件定義書 自動生成ツール</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Yu Gothic", "Meiryo", sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      padding: 40px;
+      text-align: center;
+      color: white;
+    }
+    .header h1 {
+      margin: 0 0 10px 0;
+      font-size: 32px;
+    }
+    .header p {
+      margin: 0;
+      opacity: 0.9;
+      font-size: 16px;
+    }
+    .content {
+      padding: 40px;
+    }
+    .form-group {
+      margin-bottom: 24px;
+    }
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #2d3748;
+      font-size: 14px;
+    }
+    .required {
+      color: #e53e3e;
+      margin-left: 4px;
+    }
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus {
+      border-color: #667eea;
+    }
+    .form-group textarea {
+      resize: vertical;
+      min-height: 120px;
+    }
+    .help-text {
+      font-size: 13px;
+      color: #718096;
+      margin-top: 6px;
+    }
+    .button-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 32px;
+    }
+    .btn {
+      flex: 1;
+      padding: 14px 24px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 16px rgba(102, 126, 234, 0.4);
+    }
+    .btn-primary:disabled {
+      background: #cbd5e0;
+      cursor: not-allowed;
+    }
+    .loading {
+      text-align: center;
+      padding: 40px;
+    }
+    .spinner {
+      border: 4px solid #f3f4f6;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 20px;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .status-message {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .status-success {
+      background: #c6f6d5;
+      color: #22543d;
+      border: 1px solid #9ae6b4;
+    }
+    .status-error {
+      background: #fed7d7;
+      color: #742a2a;
+      border: 1px solid #fc8181;
+    }
+    .status-info {
+      background: #bee3f8;
+      color: #2c5282;
+      border: 1px solid #90cdf4;
+    }
+    .feature-box {
+      background: #f7fafc;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 24px;
+      border-left: 4px solid #667eea;
+    }
+    .feature-box h3 {
+      margin: 0 0 8px 0;
+      font-size: 16px;
+      color: #2d3748;
+    }
+    .feature-box p {
+      margin: 0;
+      font-size: 13px;
+      color: #4a5568;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState } = React;
+    
+    const AIRequirementGenerator = () => {
+      const [formData, setFormData] = useState({
+        projectName: '',
+        companyName: '',
+        customerRequest: '',
+        purpose: '',
+        background: ''
+      });
+      
+      const [isGenerating, setIsGenerating] = useState(false);
+      const [currentStep, setCurrentStep] = useState('');
+      const [statusMessage, setStatusMessage] = useState(null);
+
+      const updateField = (field, value) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+      };
+
+      const generateRequirementDoc = async () => {
+        // フロントエンドバリデーション
+        const errors = [];
+        
+        if (!formData.projectName || formData.projectName.trim().length === 0) {
+          errors.push('プロジェクト名を入力してください');
+        }
+        
+        if (formData.projectName && formData.projectName.length > 200) {
+          errors.push('プロジェクト名は200文字以内にしてください');
+        }
+        
+        if (!formData.customerRequest || formData.customerRequest.trim().length === 0) {
+          errors.push('顧客要望を入力してください');
+        }
+        
+        if (formData.customerRequest && formData.customerRequest.length < 50) {
+          errors.push('顧客要望は50文字以上で、より詳細に入力してください');
+        }
+        
+        if (formData.customerRequest && formData.customerRequest.length > 5000) {
+          errors.push('顧客要望は5000文字以内にしてください');
+        }
+        
+        if (errors.length > 0) {
+          setStatusMessage({
+            type: 'error',
+            message: errors.join('、')
+          });
+          return;
+        }
+
+        setIsGenerating(true);
+        setStatusMessage(null);
+
+        try {
+          // ステップ1: AIで要件定義書の内容を生成
+          setCurrentStep('AI分析中：要件定義書の内容を生成しています（30-60秒）...');
+          
+          const analysisResponse = await fetch('/api/analyze-requirements', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+          });
+
+          if (!analysisResponse.ok) {
+            const errorData = await analysisResponse.json().catch(() => ({}));
+            throw new Error(errorData.error || errorData.details || '要件分析に失敗しました');
+          }
+
+          const analyzedData = await analysisResponse.json();
+          
+          if (!analyzedData || !analyzedData.projectName) {
+            throw new Error('AIの分析結果が不正です。もう一度お試しください。');
+          }
+          
+          console.log('AI分析完了');
+
+          // ステップ2: PPT生成
+          setCurrentStep('PPT生成中：要件定義書を作成しています（5-10秒）...');
+          
+          const pptResponse = await fetch('/api/generate-ppt', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(analyzedData)
+          });
+
+          if (!pptResponse.ok) {
+            const errorData = await pptResponse.json().catch(() => ({}));
+            throw new Error(errorData.error || errorData.details || 'PPT生成に失敗しました');
+          }
+
+          // ステップ3: ダウンロード
+          setCurrentStep('完了：ダウンロードを開始します...');
+          
+          const blob = await pptResponse.blob();
+          
+          if (blob.size === 0) {
+            throw new Error('生成されたファイルが空です');
+          }
+          
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${formData.projectName}_要件定義書.pptx`;
+          document.body.appendChild(a);
+          a.click();
+          
+          // クリーンアップ
+          setTimeout(() => {
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+          }, 100);
+
+          setStatusMessage({
+            type: 'success',
+            message: '✅ 要件定義書の生成が完了しました！ダウンロードが開始されます。'
+          });
+          
+        } catch (error) {
+          console.error('生成エラー:', error);
+          
+          let errorMessage = 'エラーが発生しました';
+          
+          if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+            errorMessage = 'サーバーに接続できません。しばらく待ってから再度お試しください';
+          } else if (error.message.includes('タイムアウト')) {
+            errorMessage = 'API呼び出しがタイムアウトしました。入力を短くするか、もう一度お試しください';
+          } else if (error.message.includes('API認証エラー')) {
+            errorMessage = 'API認証エラー。管理者に連絡してください';
+          } else if (error.message.includes('利用制限')) {
+            errorMessage = 'APIの利用制限に達しました。しばらく待ってからお試しください';
+          } else {
+            errorMessage = error.message;
+          }
+          
+          setStatusMessage({
+            type: 'error',
+            message: errorMessage
+          });
+        } finally {
+          setIsGenerating(false);
+          setCurrentStep('');
+        }
+      };
+
+      return (
+        <div className="container">
+          <div className="header">
+            <h1>🤖 AI要件定義書 自動生成ツール</h1>
+            <p>顧客要望・目的・背景を入力するだけで、完全な要件定義書（15ページ）を自動生成</p>
+          </div>
+
+          <div className="content">
+            {!isGenerating ? (
+              <>
+                <div className="feature-box">
+                  <h3>✨ このツールの特徴</h3>
+                  <p>
+                    最小限の入力（顧客要望・目的・背景）から、AIが自動的に要件定義書の全項目を生成します。
+                    プロジェクト概要、KGI/KPI、As-Is/To-Be分析、業務要件、機能要件、非機能要件、
+                    スケジュール、予算、リスクまで、すべて自動で作成されます。
+                  </p>
+                </div>
+
+                <div className="form-group">
+                  <label>
+                    プロジェクト名
+                    <span className="required">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.projectName}
+                    onChange={(e) => updateField('projectName', e.target.value)}
+                    placeholder="例: 顧客管理システム刷新プロジェクト"
+                  />
+                  <div className="help-text">生成される要件定義書のタイトルになります</div>
+                </div>
+
+                <div className="form-group">
+                  <label>会社名</label>
+                  <input
+                    type="text"
+                    value={formData.companyName}
+                    onChange={(e) => updateField('companyName', e.target.value)}
+                    placeholder="例: 株式会社〇〇"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>
+                    顧客からの要望
+                    <span className="required">*</span>
+                  </label>
+                  <textarea
+                    value={formData.customerRequest}
+                    onChange={(e) => updateField('customerRequest', e.target.value)}
+                    placeholder="例: 現在の顧客管理がExcelベースで非効率。複数人で同時編集できず、データの重複や漏れが頻発している。顧客情報を一元管理し、営業活動を効率化したい。問い合わせ履歴も統合して管理したい。"
+                  />
+                  <div className="help-text">
+                    顧客が実現したいこと、解決したい課題を具体的に記述してください（5-10行程度）
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>プロジェクトの目的</label>
+                  <textarea
+                    value={formData.purpose}
+                    onChange={(e) => updateField('purpose', e.target.value)}
+                    placeholder="例: 営業活動の効率化と顧客満足度の向上。売上20%向上を目指す。"
+                    rows="4"
+                  />
+                  <div className="help-text">
+                    このプロジェクトで達成したい目標を記述してください（任意）
+                  </div>
+                </div>
+
+                <div className="form-group">
+                  <label>背景・きっかけ</label>
+                  <textarea
+                    value={formData.background}
+                    onChange={(e) => updateField('background', e.target.value)}
+                    placeholder="例: 営業担当者が30名に増加し、Excel管理では限界が見えてきた。顧客からの問い合わせ対応が遅れることが増え、クレームも発生している。"
+                    rows="4"
+                  />
+                  <div className="help-text">
+                    なぜこのプロジェクトを始めることになったのか（任意）
+                  </div>
+                </div>
+
+                {statusMessage && (
+                  <div className={`status-message status-${statusMessage.type}`}>
+                    {statusMessage.message}
+                  </div>
+                )}
+
+                <div className="button-group">
+                  <button
+                    className="btn btn-primary"
+                    onClick={generateRequirementDoc}
+                    disabled={!formData.projectName || !formData.customerRequest}
+                  >
+                    🚀 AI分析 → 要件定義書を自動生成
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="loading">
+                <div className="spinner"></div>
+                <h3 style={{ color: '#2d3748', marginBottom: '12px' }}>
+                  {currentStep}
+                </h3>
+                <p style={{ color: '#718096' }}>
+                  AIが要件定義書を生成しています。30秒〜1分程度かかります。
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<AIRequirementGenerator />, document.getElementById('root'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "requirement-doc-generator",
+  "version": "1.0.0",
+  "description": "業務要件定義書を自動生成するアプリケーション",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "install-deps": "npm install && npm install -g pptxgenjs",
+    "test": "node test-generate.js"
+  },
+  "keywords": [
+    "requirement",
+    "document",
+    "ppt",
+    "generator"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^4.18.2",
+    "pptxgenjs": "^3.12.0"
+  }
+}
